@@ -27,7 +27,7 @@ pricetabItems.forEach((tab, i) => {
 // =========================================================
 // 구글 Books API로 책 불러오기 (무료 한도 안에서 쓰기)
 // =========================================================
-const API_KEY ='AIzaSyACGh0gh3YUQpVbqHyl_BVwDxGqjPOrU-s';
+const API_KEY =  'AIzaSyACGh0gh3YUQpVbqHyl_BVwDxGqjPOrU-s';
 
 const PAGE_SIZE = 40;        // 구글은 한 번에 최대 40권
 const MAX_PAGES = 2;         // 칸이 안 차면 한 번만 더 받아요 (최대 80권)
@@ -181,11 +181,15 @@ async function bookData() {
                 const book = books[i];
                 if (!book) return;
 
-                // 저자는 항상, 가격은 있을 때만 보여주기
-                box.innerHTML = `<img src="${book.thumb || NO_COVER}" alt="${escapeHtml(book.title)}">
-                        <h3>${escapeHtml(book.title)}</h3>
-                        ${book.authors ? `<p class="author">${escapeHtml(book.authors)}</p>` : ''}
-                        ${book.price ? `<p><span></span><span>${book.price}</span></p>` : ''}
+                const title = escapeHtml(book.title);
+                const authors = escapeHtml(book.authors);
+
+                // 제목 1줄 · 저자 1줄 · 가격(있을 때만)
+                // title="..." 덕분에 잘린 글자는 마우스를 올리면 전체가 보여요
+                box.innerHTML = `<img src="${book.thumb || NO_COVER}" alt="${title}">
+                        <h3 class="book-title" title="${title}">${title}</h3>
+                        <div class="book-author" title="${authors}">${authors || '&nbsp;'}</div>
+                        <p class="book-price">${book.price ? `<span></span><span>${book.price}</span>` : '&nbsp;'}</p>
                         `;
             });
         } catch (error) {
