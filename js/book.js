@@ -25,20 +25,34 @@ pricetabItems.forEach((tab, i) => {
 });
 
 // =========================================================
-// 구글 Books API로 책 불러오기
+// 구글 Books API로 책 불러오기 (무료 한도 안에서 쓰기)
 // =========================================================
-const API_KEY = 'AIzaSyACGh0gh3YUQpVbqHyl_BVwDxGqjPOrU-s';
+const API_KEY ='AIzaSyACGh0gh3YUQpVbqHyl_BVwDxGqjPOrU-s';
 
-async function fetchBooks(query) {
+const PAGE_SIZE = 40;        // 구글은 한 번에 최대 40권
+const MAX_PAGES = 2;         // 칸이 안 차면 한 번만 더 받아요 (최대 80권)
+const CACHE_PREFIX = 'bookoa-google-v1-';
+
+// 표지가 없는 책에 쓰는 회색 그림 (코드 안에서 만들어서 외부 서비스를 안 써요)
+const NO_COVER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="180" viewBox="0 0 128 180">' +
+    '<rect width="128" height="180" fill="#E9ECEF"/>' +
+    '<text x="64" y="94" font-size="13" text-anchor="middle" fill="#868E96" font-family="sans-serif">표지 준비 중</text>' +
+    '</svg>'
+);
+
+async function fetchBooks(query, startIndex = 0) {
     const params = new URLSearchParams({
         q: query,
-        maxResults: '40',      // 구글은 최대 40권 (표지 없는 책을 빼도 12칸을 채우려고 넉넉히)
+        maxResults: String(PAGE_SIZE),
+        startIndex: String(startIndex),
         langRestrict: 'ko',    // 한국어 책만
+        printType: 'books',    // 잡지 빼고 책만
         key: API_KEY
     });
     const url = `https://www.googleapis.com/books/v1/volumes?${params}`;
 
-    const response = await fetch(url);   // 구글은 키가 주소에 들어가서 헤더가 필요 없어요
+    const response = await fetch(url);
 
     if (!response.ok) {
         throw new Error(`HTTP 오류: ${response.status}`);
@@ -68,6 +82,74 @@ function priceText(saleInfo) {
     return `${p.amount.toLocaleString()}원`;
 }
 
+// 오늘 날짜 (하루 저장용)
+function today() {
+    const d = new Date();
+    return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+// 하루 저장: 오늘 받은 책이 있으면 꺼내 쓰기
+function readCache(query) {
+    try {
+        const saved = JSON.parse(localStorage.getItem(CACHE_PREFIX + query) || 'null');
+        if (saved && saved.date === today() && Array.isArray(saved.books)) return saved.books;
+    } catch (e) { /* 저장 공간을 못 쓰는 브라우저면 그냥 넘어가요 */ }
+    return null;
+}
+
+function saveCache(query, books) {
+    try {
+        localStorage.setItem(CACHE_PREFIX + query, JSON.stringify({ date: today(), books }));
+    } catch (e) { /* 저장 공간을 못 쓰는 브라우저면 그냥 넘어가요 */ }
+}
+
+// 칸 수(need)만큼 책 모으기: 표지 있는 책 먼저, 모자라면 표지 없는 책으로 채우기
+async function getBooks(query, need) {
+    const cached = readCache(query);
+    if (cached) return cached;
+
+    const withCover = [];
+    const noCover = [];
+    const seen = new Set();
+
+    for (let page = 0; page < MAX_PAGES; page++) {
+        let data;
+        try {
+            data = await fetchBooks(query, page * PAGE_SIZE);
+        } catch (error) {
+            if (page === 0) throw error;   // 첫 번째부터 실패하면 에러
+            break;                         // 두 번째가 실패하면 받은 만큼만 써요
+        }
+
+        const items = data.items || [];
+
+        items.forEach(item => {
+            const info = item.volumeInfo || {};
+            if (!info.title) return;
+
+            const authors = (info.authors || []).join(', ');
+            const key = `${info.title}|${authors}`.replace(/\s+/g, '').toLowerCase();
+            if (seen.has(key)) return;     // 같은 책은 한 번만
+            seen.add(key);
+
+            const book = {
+                title: info.title,
+                authors,
+                thumb: toHttps(info.imageLinks?.thumbnail),
+                price: priceText(item.saleInfo)
+            };
+            (book.thumb ? withCover : noCover).push(book);
+        });
+
+        if (withCover.length >= need) break;      // 칸이 다 차면 그만 받기
+        if (items.length < PAGE_SIZE) break;      // 더 받을 책이 없으면 그만
+    }
+
+    const books = withCover.concat(noCover).slice(0, need);
+    saveCache(query, books);
+    return books;
+}
+
 async function bookData() {
     const queries = [
         { query: "소설", sectionId: "novel" },
@@ -90,27 +172,20 @@ async function bookData() {
             continue;
         }
 
+        const boxElements = section.querySelectorAll(".book");
+
         try {
-            const data = await fetchBooks(query);
-
-            // 표지가 있는 책만 고르기
-            const books = (data.items || []).filter(item => item.volumeInfo?.imageLinks?.thumbnail);
-
-            const boxElements = section.querySelectorAll(".book");
+            const books = await getBooks(query, boxElements.length);
 
             boxElements.forEach((box, i) => {
-                const item = books[i];
-                if (!item) return;
-
-                const info = item.volumeInfo;
-                const authors = (info.authors || []).join(', ');
-                const price = priceText(item.saleInfo);
+                const book = books[i];
+                if (!book) return;
 
                 // 저자는 항상, 가격은 있을 때만 보여주기
-                box.innerHTML = `<img src="${toHttps(info.imageLinks.thumbnail)}" alt="${escapeHtml(info.title)}">
-                        <h3>${escapeHtml(info.title)}</h3>
-                        ${authors ? `<p class="author">${escapeHtml(authors)}</p>` : ''}
-                        ${price ? `<p><span></span><span>${price}</span></p>` : ''}
+                box.innerHTML = `<img src="${book.thumb || NO_COVER}" alt="${escapeHtml(book.title)}">
+                        <h3>${escapeHtml(book.title)}</h3>
+                        ${book.authors ? `<p class="author">${escapeHtml(book.authors)}</p>` : ''}
+                        ${book.price ? `<p><span></span><span>${book.price}</span></p>` : ''}
                         `;
             });
         } catch (error) {
