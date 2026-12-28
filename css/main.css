@@ -92,6 +92,31 @@
     font-weight: bold;
 }
 
+/* ===== 구글 책 카드: 제목 · 저자 1줄, 줄긋기 없애기 ===== */
+.book .book-title,
+.book .book-author {
+    display: block;
+    white-space: nowrap;          /* 1줄만 */
+    overflow: hidden;
+    text-overflow: ellipsis;      /* 넘치면 … */
+    text-align: left;             /* 영어 띄어쓰기 벌어짐 없애기 */
+    text-decoration: none;        /* 줄긋기 없애기 */
+}
+
+.book .book-title {
+    margin-top: 8px;
+}
+
+.book .book-author {
+    margin-top: 4px;
+    color: #555;
+}
+
+.book .book-price {
+    text-decoration: none;
+    min-height: 1.5em;            /* 가격이 없어도 카드 높이 똑같이 */
+}
+
 
 
 #price{
@@ -181,17 +206,11 @@
                  object-fit: cover;
 }
 
-#price .book p:nth-of-type(1){
-    text-decoration: line-through;
+/* 가격 줄 (구글 책: 가격이 있을 때만 글자가 나와요) */
+#price .book .book-price{
+    margin-top: 6px;
     font-size: 12px;
-   
-}
-
-#price .book p:nth-of-type(2){
-    font-size: 10px;
     font-weight: bold;
-    
-  
 }
 
 
