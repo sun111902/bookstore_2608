@@ -27,7 +27,7 @@ pricetabItems.forEach((tab, i) => {
 // =========================================================
 // 구글 Books API로 책 불러오기
 // =========================================================
-const API_KEY = '354a663e6079cbd2ca6b0101277b3592';
+const API_KEY = 'AIzaSyACGh0gh3YUQpVbqHyl_BVwDxGqjPOrU-s';
 
 async function fetchBooks(query) {
     const params = new URLSearchParams({
