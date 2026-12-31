@@ -27,7 +27,7 @@ pricetabItems.forEach((tab, i) => {
 // =========================================================
 // 구글 Books API로 책 불러오기 (무료 한도 안에서 쓰기)
 // =========================================================
-const API_KEY = typeof GOOGLE_BOOKS_API_KEY !== 'undefined' ? GOOGLE_BOOKS_API_KEY : '';
+const API_KEY =  'AIzaSyACGh0gh3YUQpVbqHyl_BVwDxGqjPOrU-s';
 
 const PAGE_SIZE = 40;        // 구글은 한 번에 최대 40권
 const MAX_PAGES = 2;         // 칸이 안 차면 한 번만 더 받아요 (최대 80권)
